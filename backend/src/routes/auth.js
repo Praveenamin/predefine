@@ -1,0 +1,57 @@
+import express from 'express';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import User from '../models/User.js';
+import { JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD } from '../config.js';
+
+const router = express.Router();
+
+const createToken = (user) => {
+  return jwt.sign({ id: user._id, role: user.role, email: user.email }, JWT_SECRET, { expiresIn: '12h' });
+};
+
+router.post('/login', async (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) {
+    return res.status(400).json({ message: 'Email and password are required.' });
+  }
+  const user = await User.findOne({ email: email.toLowerCase().trim() });
+  if (!user) {
+    return res.status(401).json({ message: 'Invalid credentials.' });
+  }
+  const match = await bcrypt.compare(password, user.passwordHash);
+  if (!match) {
+    return res.status(401).json({ message: 'Invalid credentials.' });
+  }
+  const token = createToken(user);
+  res.json({ token, user: { id: user._id, email: user.email, name: user.name, role: user.role } });
+});
+
+router.post('/register', async (req, res) => {
+  const { name, email, password, role } = req.body;
+  if (!name || !email || !password) {
+    return res.status(400).json({ message: 'Name, email and password are required.' });
+  }
+  const existing = await User.findOne({ email: email.toLowerCase().trim() });
+  if (existing) {
+    return res.status(409).json({ message: 'User already exists.' });
+  }
+  const passwordHash = await bcrypt.hash(password, 10);
+  const user = new User({ name: name.trim(), email: email.toLowerCase().trim(), passwordHash, role: role === 'admin' ? 'admin' : 'tech' });
+  await user.save();
+  res.status(201).json({ message: 'User created.' });
+});
+
+router.get('/me', async (req, res) => {
+  const authHeader = req.headers.authorization?.split(' ')[1];
+  if (!authHeader) return res.status(401).json({ message: 'Unauthorized.' });
+  try {
+    const payload = jwt.verify(authHeader, JWT_SECRET);
+    const user = await User.findById(payload.id).select('-passwordHash');
+    res.json(user);
+  } catch (error) {
+    res.status(401).json({ message: 'Unauthorized.' });
+  }
+});
+
+export default router;
