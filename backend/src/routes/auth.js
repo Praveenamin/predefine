@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import authMiddleware from '../middleware/auth.js';
+import { requirePermission, PERMISSIONS } from '../rbac.js';
 import { JWT_SECRET } from '../config.js';
 
 const router = express.Router();
@@ -24,16 +25,16 @@ router.post('/login', async (req, res) => {
   if (!match) {
     return res.status(401).json({ message: 'Invalid credentials.' });
   }
+  if (user.active === false) {
+    return res.status(403).json({ message: 'This account has been disabled.' });
+  }
   const token = createToken(user);
   res.json({ token, user: { id: user._id, email: user.email, name: user.name, role: user.role } });
 });
 
-// Only an authenticated admin may create accounts. The role is taken from
-// the request body but cannot be set by anyone who is not already an admin.
-router.post('/register', authMiddleware, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ message: 'Only admins can create users.' });
-  }
+// Account creation requires the user.manage permission (admins only).
+// Kept for backward compatibility; the canonical path is POST /api/users.
+router.post('/register', authMiddleware, requirePermission(PERMISSIONS.USER_MANAGE), async (req, res) => {
   const { name, email, password, role } = req.body;
   if (!name || !email || !password) {
     return res.status(400).json({ message: 'Name, email and password are required.' });

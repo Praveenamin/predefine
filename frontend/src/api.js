@@ -24,3 +24,9 @@ export const searchReplies = (query) => apiClient.post('/replies/search', { quer
 export const createReply = (payload) => apiClient.post('/replies', payload);
 export const updateReply = (id, payload) => apiClient.put(`/replies/${id}`, payload);
 export const deleteReply = (id) => apiClient.delete(`/replies/${id}`);
+
+// User management (admin / user.manage only)
+export const listUsers = () => apiClient.get('/users');
+export const createUser = (payload) => apiClient.post('/users', payload);
+export const updateUser = (id, payload) => apiClient.put(`/users/${id}`, payload);
+export const deleteUser = (id) => apiClient.delete(`/users/${id}`);

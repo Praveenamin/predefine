@@ -7,6 +7,7 @@ import 'express-async-errors';
 import { PORT, MONGO_URI, NODE_ENV, LOG_LEVEL, CORS_ORIGINS } from './config.js';
 import authRouter from './routes/auth.js';
 import repliesRouter from './routes/replies.js';
+import usersRouter from './routes/users.js';
 import errorHandler from './middleware/errorHandler.js';
 
 const app = express();
@@ -32,6 +33,7 @@ app.use(morgan(LOG_LEVEL));
 
 app.use('/api/auth', authRouter);
 app.use('/api/replies', repliesRouter);
+app.use('/api/users', usersRouter);
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok', env: NODE_ENV }));
 app.use(errorHandler);

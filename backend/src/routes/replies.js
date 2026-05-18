@@ -1,10 +1,14 @@
 import express from 'express';
 import Reply from '../models/Reply.js';
 import authMiddleware from '../middleware/auth.js';
+import { requirePermission, can, PERMISSIONS as P } from '../rbac.js';
 
 const router = express.Router();
 
-router.get('/', authMiddleware, async (req, res) => {
+// Every reply route requires authentication; specific permissions per route.
+router.use(authMiddleware);
+
+router.get('/', requirePermission(P.REPLY_READ), async (req, res) => {
   const { q, category, tag, page = 1, limit = 20 } = req.query;
   const query = {};
 
@@ -22,7 +26,7 @@ router.get('/', authMiddleware, async (req, res) => {
   res.json({ total, page: Number(page), limit: Number(limit), replies });
 });
 
-router.post('/search', authMiddleware, async (req, res) => {
+router.post('/search', requirePermission(P.REPLY_READ), async (req, res) => {
   const { query } = req.body;
   if (!query || !query.trim()) {
     return res.status(400).json({ message: 'Search query is required.' });
@@ -37,7 +41,7 @@ router.post('/search', authMiddleware, async (req, res) => {
   res.json({ query, results });
 });
 
-router.post('/', authMiddleware, async (req, res) => {
+router.post('/', requirePermission(P.REPLY_CREATE), async (req, res) => {
   const { title, errorPattern, response, category, tags } = req.body;
   if (!title || !errorPattern || !response) {
     return res.status(400).json({ message: 'Title, error pattern, and response are required.' });
@@ -54,7 +58,7 @@ router.post('/', authMiddleware, async (req, res) => {
   res.status(201).json(reply);
 });
 
-router.get('/:id', authMiddleware, async (req, res) => {
+router.get('/:id', requirePermission(P.REPLY_READ), async (req, res) => {
   const reply = await Reply.findById(req.params.id);
   if (!reply) {
     return res.status(404).json({ message: 'Reply not found.' });
@@ -62,15 +66,17 @@ router.get('/:id', authMiddleware, async (req, res) => {
   res.json(reply);
 });
 
-// Update: only the reply's creator or an admin may edit it.
-router.put('/:id', authMiddleware, async (req, res) => {
+// Update: needs reply.update.own at minimum. Editing someone else's reply
+// additionally requires reply.update.any.
+router.put('/:id', requirePermission(P.REPLY_UPDATE_OWN), async (req, res) => {
   const { title, errorPattern, response, category, tags } = req.body;
   const reply = await Reply.findById(req.params.id);
   if (!reply) {
     return res.status(404).json({ message: 'Reply not found.' });
   }
-  if (req.user.role !== 'admin' && String(reply.createdBy) !== String(req.user.id)) {
-    return res.status(403).json({ message: 'Forbidden.' });
+  const isOwner = String(reply.createdBy) === String(req.user.id);
+  if (!isOwner && !can(req.user.role, P.REPLY_UPDATE_ANY)) {
+    return res.status(403).json({ message: 'You can only edit replies you created.' });
   }
   if (title !== undefined) reply.title = title.trim();
   if (errorPattern !== undefined) reply.errorPattern = errorPattern.trim();
@@ -81,11 +87,7 @@ router.put('/:id', authMiddleware, async (req, res) => {
   res.json(reply);
 });
 
-// Delete: admin only.
-router.delete('/:id', authMiddleware, async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ message: 'Only admins can delete replies.' });
-  }
+router.delete('/:id', requirePermission(P.REPLY_DELETE), async (req, res) => {
   const reply = await Reply.findByIdAndDelete(req.params.id);
   if (!reply) {
     return res.status(404).json({ message: 'Reply not found.' });

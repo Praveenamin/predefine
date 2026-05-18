@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
-import { login, fetchReplies, searchReplies, createReply, updateReply, deleteReply } from './api.js';
+import {
+  login, fetchReplies, searchReplies, createReply, updateReply, deleteReply,
+  listUsers, createUser, updateUser, deleteUser
+} from './api.js';
+import { can, PERMISSIONS as P } from './rbac.js';
 
 const defaultForm = { title: '', errorPattern: '', response: '', category: '', tags: '' };
+const defaultNewUser = { name: '', email: '', password: '', role: 'tech' };
 
 function App() {
   const [user, setUser] = useState(() => {
@@ -14,8 +19,17 @@ function App() {
   const [results, setResults] = useState([]);
   const [form, setForm] = useState(defaultForm);
   const [editingId, setEditingId] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [newUser, setNewUser] = useState(defaultNewUser);
   const [message, setMessage] = useState('');
   const [theme, setTheme] = useState(() => localStorage.getItem('predefine_theme') || 'dark');
+
+  const role = user?.role;
+  const canManageUsers = can(role, P.USER_MANAGE);
+  const canCreateReply = can(role, P.REPLY_CREATE);
+  const canDeleteReply = can(role, P.REPLY_DELETE);
+  const canEditReply = (reply) =>
+    can(role, P.REPLY_UPDATE_ANY) || String(reply.createdBy) === String(user?.id);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -27,6 +41,7 @@ function App() {
   useEffect(() => {
     if (user) {
       loadReplies();
+      if (canManageUsers) loadUsers();
     }
   }, [user]);
 
@@ -42,6 +57,7 @@ function App() {
     localStorage.removeItem('predefine_token');
     setReplies([]);
     setResults([]);
+    setUsers([]);
     setMessage('Signed out successfully.');
   };
 
@@ -62,6 +78,15 @@ function App() {
     try {
       const { data } = await fetchReplies({ limit: 50 });
       setReplies(data.replies || []);
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const loadUsers = async () => {
+    try {
+      const { data } = await listUsers();
+      setUsers(data.users || []);
     } catch (error) {
       console.error(error);
     }
@@ -142,6 +167,51 @@ function App() {
     }
   };
 
+  const handleCreateUser = async (event) => {
+    event.preventDefault();
+    try {
+      await createUser(newUser);
+      setNewUser(defaultNewUser);
+      setMessage(`User ${newUser.email} created.`);
+      await loadUsers();
+    } catch (error) {
+      setMessage(error.response?.data?.message || 'Failed to create user.');
+    }
+  };
+
+  const handleChangeRole = async (target, nextRole) => {
+    try {
+      await updateUser(target.id, { role: nextRole });
+      setMessage(`${target.email} is now ${nextRole}.`);
+      await loadUsers();
+    } catch (error) {
+      setMessage(error.response?.data?.message || 'Failed to change role.');
+    }
+  };
+
+  const handleToggleActive = async (target) => {
+    try {
+      await updateUser(target.id, { active: !target.active });
+      setMessage(`${target.email} ${target.active ? 'deactivated' : 'activated'}.`);
+      await loadUsers();
+    } catch (error) {
+      setMessage(error.response?.data?.message || 'Failed to update user.');
+    }
+  };
+
+  const handleDeleteUser = async (target) => {
+    if (!window.confirm(`Delete user ${target.email}? This cannot be undone.`)) {
+      return;
+    }
+    try {
+      await deleteUser(target.id);
+      setMessage(`User ${target.email} deleted.`);
+      await loadUsers();
+    } catch (error) {
+      setMessage(error.response?.data?.message || 'Failed to delete user.');
+    }
+  };
+
   const themeToggle = (
     <button
       type="button"
@@ -153,6 +223,22 @@ function App() {
       {theme === 'dark' ? '☀' : '☾'}
     </button>
   );
+
+  const replyActions = (reply) => {
+    const showEdit = canEditReply(reply);
+    const showDelete = canDeleteReply;
+    if (!showEdit && !showDelete) return null;
+    return (
+      <div className="actions">
+        {showEdit && (
+          <button type="button" className="secondary" onClick={() => startEdit(reply)}>Edit</button>
+        )}
+        {showDelete && (
+          <button type="button" className="secondary" onClick={() => handleDelete(reply)}>Delete</button>
+        )}
+      </div>
+    );
+  };
 
   if (!user) {
     return (
@@ -209,35 +295,37 @@ function App() {
           </form>
         </article>
 
-        <article className="card">
-          <h2>{editingId ? 'Edit reply' : 'Record a new reply'}</h2>
-          <form onSubmit={handleSubmit} className="form-grid">
-            <label>
-              Title
-              <input value={form.title} onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))} required />
-            </label>
-            <label>
-              Error pattern
-              <input value={form.errorPattern} onChange={(e) => setForm((prev) => ({ ...prev, errorPattern: e.target.value }))} required />
-            </label>
-            <label>
-              Response
-              <textarea value={form.response} onChange={(e) => setForm((prev) => ({ ...prev, response: e.target.value }))} rows="4" required />
-            </label>
-            <label>
-              Category
-              <input value={form.category} onChange={(e) => setForm((prev) => ({ ...prev, category: e.target.value }))} placeholder="Mail / DNS / Account" />
-            </label>
-            <label>
-              Tags (comma-separated)
-              <input value={form.tags} onChange={(e) => setForm((prev) => ({ ...prev, tags: e.target.value }))} />
-            </label>
-            <button type="submit">{editingId ? 'Update Reply' : 'Save Reply'}</button>
-            {editingId && (
-              <button type="button" className="secondary" onClick={cancelEdit}>Cancel edit</button>
-            )}
-          </form>
-        </article>
+        {(canCreateReply || editingId) && (
+          <article className="card">
+            <h2>{editingId ? 'Edit reply' : 'Record a new reply'}</h2>
+            <form onSubmit={handleSubmit} className="form-grid">
+              <label>
+                Title
+                <input value={form.title} onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))} required />
+              </label>
+              <label>
+                Error pattern
+                <input value={form.errorPattern} onChange={(e) => setForm((prev) => ({ ...prev, errorPattern: e.target.value }))} required />
+              </label>
+              <label>
+                Response
+                <textarea value={form.response} onChange={(e) => setForm((prev) => ({ ...prev, response: e.target.value }))} rows="4" required />
+              </label>
+              <label>
+                Category
+                <input value={form.category} onChange={(e) => setForm((prev) => ({ ...prev, category: e.target.value }))} placeholder="Mail / DNS / Account" />
+              </label>
+              <label>
+                Tags (comma-separated)
+                <input value={form.tags} onChange={(e) => setForm((prev) => ({ ...prev, tags: e.target.value }))} />
+              </label>
+              <button type="submit">{editingId ? 'Update Reply' : 'Save Reply'}</button>
+              {editingId && (
+                <button type="button" className="secondary" onClick={cancelEdit}>Cancel edit</button>
+              )}
+            </form>
+          </article>
+        )}
       </section>
 
       {message && <div className="alert">{message}</div>}
@@ -253,12 +341,7 @@ function App() {
                   <p><strong>Error:</strong> {reply.errorPattern}</p>
                   <pre>{reply.response}</pre>
                   <small>{reply.category} · {reply.tags.join(', ')}</small>
-                  <div className="actions">
-                    <button type="button" className="secondary" onClick={() => startEdit(reply)}>Edit</button>
-                    {user.role === 'admin' && (
-                      <button type="button" className="secondary" onClick={() => handleDelete(reply)}>Delete</button>
-                    )}
-                  </div>
+                  {replyActions(reply)}
                 </div>
               ))}
             </div>
@@ -274,18 +357,90 @@ function App() {
                   <h3>{reply.title}</h3>
                   <p><strong>Error:</strong> {reply.errorPattern}</p>
                   <small>{reply.category} · {reply.tags.join(', ')}</small>
-                  <div className="actions">
-                    <button type="button" className="secondary" onClick={() => startEdit(reply)}>Edit</button>
-                    {user.role === 'admin' && (
-                      <button type="button" className="secondary" onClick={() => handleDelete(reply)}>Delete</button>
-                    )}
-                  </div>
+                  {replyActions(reply)}
                 </div>
               ))}
             </div>
           )}
         </article>
       </section>
+
+      {canManageUsers && (
+        <section className="grid-two" style={{ marginTop: 'var(--space-5)' }}>
+          <article className="card">
+            <h2>Add a user</h2>
+            <form onSubmit={handleCreateUser} className="form-grid">
+              <label>
+                Name
+                <input value={newUser.name} onChange={(e) => setNewUser((p) => ({ ...p, name: e.target.value }))} required />
+              </label>
+              <label>
+                Email
+                <input type="email" value={newUser.email} onChange={(e) => setNewUser((p) => ({ ...p, email: e.target.value }))} required />
+              </label>
+              <label>
+                Temporary password
+                <input type="text" value={newUser.password} onChange={(e) => setNewUser((p) => ({ ...p, password: e.target.value }))} required />
+              </label>
+              <label>
+                Role
+                <select value={newUser.role} onChange={(e) => setNewUser((p) => ({ ...p, role: e.target.value }))}>
+                  <option value="tech">tech</option>
+                  <option value="admin">admin</option>
+                </select>
+              </label>
+              <button type="submit">Create User</button>
+            </form>
+          </article>
+
+          <article className="card">
+            <h2>Users &amp; roles</h2>
+            {users.length === 0 ? <p>No users loaded.</p> : (
+              <div className="list">
+                {users.map((u) => {
+                  const isSelf = String(u.id) === String(user.id);
+                  return (
+                    <div key={u.id} className="list-item">
+                      <h3>{u.name} {isSelf && <small>you</small>}</h3>
+                      <p>
+                        <strong>{u.email}</strong>
+                        {u.active === false && <span className="badge-off"> · disabled</span>}
+                      </p>
+                      <div className="user-controls">
+                        <select
+                          value={u.role}
+                          disabled={isSelf}
+                          title={isSelf ? 'You cannot change your own role' : 'Change role'}
+                          onChange={(e) => handleChangeRole(u, e.target.value)}
+                        >
+                          <option value="tech">tech</option>
+                          <option value="admin">admin</option>
+                        </select>
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={isSelf}
+                          onClick={() => handleToggleActive(u)}
+                        >
+                          {u.active === false ? 'Activate' : 'Deactivate'}
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={isSelf}
+                          onClick={() => handleDeleteUser(u)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </article>
+        </section>
+      )}
     </main>
   );
 }
