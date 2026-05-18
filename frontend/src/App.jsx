@@ -111,11 +111,13 @@ function App() {
       const { data } = await searchReplies(searchQuery, filters);
       const list = data.results || [];
       setResults(list);
+      const sem = list.filter((r) => r.matchType === 'semantic').length;
       const fuzzy = list.filter((r) => r.matchType === 'fuzzy').length;
-      setMessage(
-        `Found ${list.length} match(es)` +
-          (fuzzy ? ` (${fuzzy} approximate)` : '') + '.'
-      );
+      const extra = [
+        sem ? `${sem} by meaning` : '',
+        fuzzy ? `${fuzzy} approximate` : ''
+      ].filter(Boolean).join(', ');
+      setMessage(`Found ${list.length} match(es)` + (extra ? ` (${extra})` : '') + '.');
     } catch (error) {
       setMessage(error.response?.data?.message || 'Search failed.');
     }
@@ -403,8 +405,14 @@ function App() {
                     <div className="result-head">
                       <h3>{reply.title}</h3>
                       {typeof reply.relevance === 'number' && (
-                        <span className={`relevance ${reply.matchType === 'fuzzy' ? 'is-fuzzy' : 'is-exact'}`}>
-                          {reply.matchType === 'fuzzy' ? '≈ ' : ''}{Math.round(reply.relevance * 100)}%
+                        <span className={`relevance is-${reply.matchType}`} title={
+                          reply.matchType === 'semantic' ? 'Matched by meaning'
+                          : reply.matchType === 'fuzzy' ? 'Approximate match'
+                          : 'Keyword match'
+                        }>
+                          {reply.matchType === 'semantic' ? '◆ meaning · '
+                            : reply.matchType === 'fuzzy' ? '≈ ' : ''}
+                          {Math.round(reply.relevance * 100)}%
                         </span>
                       )}
                     </div>

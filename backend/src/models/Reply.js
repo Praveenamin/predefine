@@ -6,6 +6,9 @@ const ReplySchema = new mongoose.Schema({
   response: { type: String, required: true, trim: true },
   category: { type: String, default: 'General', trim: true },
   tags: { type: [String], default: [] },
+  // Meaning "fingerprint" (vector) for semantic search; filled best-effort
+  // by the embedding model. Absent until computed — search degrades safely.
+  embedding: { type: [Number], default: undefined, select: false },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }

@@ -504,6 +504,10 @@ button:disabled {
   letter-spacing: 0.02em;
 }
 .relevance.is-exact { background: var(--accent-soft); color: var(--accent); }
+.relevance.is-semantic {
+  background: color-mix(in srgb, #9b6bff 22%, transparent);
+  color: #b794ff;
+}
 .relevance.is-fuzzy {
   background: color-mix(in srgb, var(--danger) 18%, transparent);
   color: var(--danger);

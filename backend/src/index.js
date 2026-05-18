@@ -6,6 +6,7 @@ import morgan from 'morgan';
 import 'express-async-errors';
 import { PORT, MONGO_URI, NODE_ENV, LOG_LEVEL, CORS_ORIGINS } from './config.js';
 import Reply from './models/Reply.js';
+import { ensureModel, embed, replyText } from './embeddings.js';
 import authRouter from './routes/auth.js';
 import repliesRouter from './routes/replies.js';
 import usersRouter from './routes/users.js';
@@ -54,6 +55,32 @@ const start = async () => {
     app.listen(PORT, () => {
       console.log(`Backend listening on port ${PORT}`);
     });
+
+    // Semantic-search warm-up, fully in the background so the API is up
+    // immediately even while the AI model downloads. Safe if it never
+    // succeeds — search just falls back to keyword + fuzzy.
+    (async () => {
+      try {
+        const ready = await ensureModel();
+        if (!ready) {
+          console.log('[embeddings] model not ready; semantic search disabled for now');
+          return;
+        }
+        const pending = await Reply.find({ embedding: { $exists: false } })
+          .select('+embedding')
+          .limit(1000);
+        if (pending.length) {
+          console.log(`[embeddings] backfilling ${pending.length} replies...`);
+          for (const r of pending) {
+            const v = await embed(replyText(r));
+            if (v) { r.embedding = v; await r.save(); }
+          }
+          console.log('[embeddings] backfill complete');
+        }
+      } catch (e) {
+        console.error('[embeddings] warm-up error (non-fatal):', e.message);
+      }
+    })();
   } catch (error) {
     console.error('Failed to start server', error);
     process.exit(1);
