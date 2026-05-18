@@ -52,10 +52,14 @@
   color-scheme: dark;
 
   --bg: #06080d;
+  /* Accent glows + a translucent scrim. The scrim is intentionally ~0.86
+     opaque so the background photo behind it stays a faint texture
+     (the "subtle blend"), keeping card text fully readable. */
   --bg-gradient:
     radial-gradient(1200px 700px at 12% -10%, rgba(46, 139, 255, 0.16), transparent 60%),
     radial-gradient(1100px 800px at 100% 0%, rgba(110, 70, 255, 0.12), transparent 55%),
-    linear-gradient(180deg, #0a0e16 0%, #06080d 60%, #04050a 100%);
+    linear-gradient(180deg, rgba(8, 11, 19, 0.86) 0%, rgba(5, 6, 12, 0.90) 100%);
+  --bg-photo: url('/app-bg.jpg');
 
   --surface: rgba(255, 255, 255, 0.045);
   --surface-2: rgba(255, 255, 255, 0.028);
@@ -80,9 +84,11 @@
   color-scheme: light;
 
   --bg: #eef1f7;
+  /* Light theme keeps the clean gradient and no photo (the image is dark). */
   --bg-gradient:
     radial-gradient(1100px 600px at 10% -10%, rgba(46, 139, 255, 0.14), transparent 60%),
     linear-gradient(180deg, #f6f8fc 0%, #eef1f7 100%);
+  --bg-photo: none;
 
   --surface: #ffffff;
   --surface-2: #f4f6fb;
@@ -110,11 +116,25 @@ html, body, #root { margin: 0; min-height: 100%; }
 body {
   font-family: var(--font-sans);
   color: var(--text);
-  background: var(--bg);
-  background-image: var(--bg-gradient);
-  background-attachment: fixed;
+  background-color: var(--bg);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* Fixed full-viewport backdrop: accent glows + readability scrim on top of
+   the abstract photo (dark theme only; light theme's --bg-photo is none).
+   Sits behind all content and never scrolls. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--bg);
+  background-image: var(--bg-gradient), var(--bg-photo);
+  background-repeat: no-repeat, no-repeat;
+  background-position: center, center;
+  background-size: cover, cover;
+  pointer-events: none;
 }
 
 h1, h2, h3 { letter-spacing: var(--tracking-tight); line-height: 1.15; }
