@@ -321,7 +321,7 @@ function App() {
         <section className="card auth-card">
           <div className="brand-mark">PR</div>
           <h1>Predefine Replies</h1>
-          <p className="note" style={{ marginTop: 0 }}>Sign in to your support workspace</p>
+          <p className="subnote">Sign in to your support workspace</p>
           <form onSubmit={handleLogin} className="form-grid">
             <label>
               Email
@@ -388,7 +388,7 @@ function App() {
           <article className="card quick-panel">
             <h2>⚡ Quick replies</h2>
             {quickReplies.length === 0 ? (
-              <p className="note" style={{ marginTop: 0 }}>
+              <p className="subnote">
                 No replies tagged “quick” yet. Add the tag <strong>quick</strong> to a reply to pin it here.
               </p>
             ) : (
@@ -541,7 +541,7 @@ function App() {
         <section className="single-col">
           <article className="card">
             <h2>Change your password</h2>
-            <p className="note" style={{ marginTop: 0 }}>
+            <p className="subnote">
               Signed in as <strong>{user.email}</strong>
             </p>
             <form onSubmit={handleChangePassword} className="form-grid">

@@ -118,6 +118,9 @@ body {
 }
 
 h1, h2, h3 { letter-spacing: var(--tracking-tight); line-height: 1.15; }
+h1 { font-weight: 800; }
+h2 { font-weight: 700; }
+h3 { font-weight: 700; }
 ::selection { background: var(--accent); color: var(--accent-contrast); }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -146,11 +149,11 @@ h1, h2, h3 { letter-spacing: var(--tracking-tight); line-height: 1.15; }
 .brand-mark {
   width: 46px;
   height: 46px;
-  border-radius: 14px;
+  border-radius: var(--r-md);
   display: grid;
   place-items: center;
   font-weight: 800;
-  font-size: 1.15rem;
+  font-size: var(--fs-lg);
   color: var(--accent-contrast);
   background: linear-gradient(145deg, var(--accent), var(--accent-strong));
   box-shadow: var(--accent-glow);
@@ -159,7 +162,6 @@ h1, h2, h3 { letter-spacing: var(--tracking-tight); line-height: 1.15; }
 .brand h1 {
   margin: 0;
   font-size: var(--fs-xl);
-  font-weight: 800;
 }
 
 .brand p {
@@ -204,7 +206,7 @@ h1, h2, h3 { letter-spacing: var(--tracking-tight); line-height: 1.15; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.3rem;
+  gap: var(--space-1);
   border-radius: var(--r-md);
   border: 1px solid var(--border);
   background: var(--surface);
@@ -234,7 +236,7 @@ h1, h2, h3 { letter-spacing: var(--tracking-tight); line-height: 1.15; }
 .iconnav-label {
   font-size: var(--fs-xs);
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
 }
 
@@ -388,7 +390,7 @@ button.secondary:hover {
 }
 .auth-card .brand-mark { margin: 0 auto var(--space-5); width: 56px; height: 56px; }
 .auth-card h1 { font-size: var(--fs-xl); margin: 0 0 var(--space-2); }
-.auth-card .form-grid { text-align: left; margin-top: var(--space-6); }
+.auth-card .form-grid { text-align: left; margin-top: var(--space-4); }
 .auth-card label { color: var(--text-muted); }
 
 /* ---- Lists ------------------------------------------------------------- */
@@ -410,7 +412,6 @@ button.secondary:hover {
 .list-item h3 {
   margin: 0 0 var(--space-2);
   font-size: var(--fs-md);
-  font-weight: 700;
 }
 .list-item p { margin: var(--space-2) 0; color: var(--text-muted); font-size: var(--fs-sm); }
 .list-item p strong { color: var(--text); }
@@ -562,6 +563,13 @@ button:disabled {
 .note {
   margin-top: var(--space-5);
   color: var(--text-faint);
+  font-size: var(--fs-sm);
+}
+
+/* Subtitle/help text sitting directly under a heading. */
+.subnote {
+  margin: 0 0 var(--space-4);
+  color: var(--text-muted);
   font-size: var(--fs-sm);
 }
 
