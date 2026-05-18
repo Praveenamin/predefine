@@ -15,6 +15,14 @@ function App() {
   const [form, setForm] = useState(defaultForm);
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState('');
+  const [theme, setTheme] = useState(() => localStorage.getItem('predefine_theme') || 'dark');
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('predefine_theme', theme);
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
 
   useEffect(() => {
     if (user) {
@@ -134,11 +142,26 @@ function App() {
     }
   };
 
+  const themeToggle = (
+    <button
+      type="button"
+      className="theme-toggle"
+      onClick={toggleTheme}
+      title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+      aria-label="Toggle color theme"
+    >
+      {theme === 'dark' ? '☀' : '☾'}
+    </button>
+  );
+
   if (!user) {
     return (
-      <main className="container">
-        <section className="card">
-          <h1>Predefine Replies Login</h1>
+      <main className="auth-shell">
+        <div className="auth-theme">{themeToggle}</div>
+        <section className="card auth-card">
+          <div className="brand-mark">PR</div>
+          <h1>Predefine Replies</h1>
+          <p className="note" style={{ marginTop: 0 }}>Sign in to your support workspace</p>
           <form onSubmit={handleLogin} className="form-grid">
             <label>
               Email
@@ -160,12 +183,16 @@ function App() {
   return (
     <main className="container">
       <header className="header">
-        <div>
-          <h1>Predefine Replies</h1>
-          <p>Quickly search and store support replies for repeated cPanel errors.</p>
+        <div className="brand">
+          <div className="brand-mark">PR</div>
+          <div>
+            <h1>Predefine Replies</h1>
+            <p>Quickly search and store support replies for repeated cPanel errors.</p>
+          </div>
         </div>
-        <div>
-          <span>{user.name} ({user.role})</span>
+        <div className="header-right">
+          {themeToggle}
+          <span className="user-chip"><strong>{user.name}</strong> · {user.role}</span>
           <button className="secondary" onClick={signOut}>Sign out</button>
         </div>
       </header>
