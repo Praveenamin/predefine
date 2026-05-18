@@ -22,6 +22,7 @@ function App() {
   const [users, setUsers] = useState([]);
   const [newUser, setNewUser] = useState(defaultNewUser);
   const [message, setMessage] = useState('');
+  const [view, setView] = useState('search');
   const [theme, setTheme] = useState(() => localStorage.getItem('predefine_theme') || 'dark');
 
   const role = user?.role;
@@ -58,6 +59,7 @@ function App() {
     setReplies([]);
     setResults([]);
     setUsers([]);
+    setView('search');
     setMessage('Signed out successfully.');
   };
 
@@ -116,12 +118,14 @@ function App() {
       category: reply.category || '',
       tags: (reply.tags || []).join(', ')
     });
+    setView('new');
     setMessage(`Editing "${reply.title}". Update the form and save.`);
   };
 
   const cancelEdit = () => {
     setEditingId(null);
     setForm(defaultForm);
+    setView('library');
     setMessage('Edit cancelled.');
   };
 
@@ -145,6 +149,7 @@ function App() {
       setForm(defaultForm);
       setEditingId(null);
       await loadReplies();
+      setView('library');
     } catch (error) {
       setMessage(error.response?.data?.message || 'Failed to save reply.');
     }
@@ -266,6 +271,13 @@ function App() {
     );
   }
 
+  const navItems = [
+    { key: 'search', icon: '🔍', label: 'Search', show: true },
+    { key: 'new', icon: '＋', label: editingId ? 'Edit' : 'New', show: canCreateReply || !!editingId },
+    { key: 'library', icon: '▤', label: 'Library', show: true },
+    { key: 'users', icon: '☷', label: 'Users', show: canManageUsers }
+  ].filter((i) => i.show);
+
   return (
     <main className="container">
       <header className="header">
@@ -283,19 +295,58 @@ function App() {
         </div>
       </header>
 
-      <section className="grid-two">
-        <article className="card">
-          <h2>Search by error text</h2>
-          <form onSubmit={handleSearch} className="form-grid">
-            <label>
-              Error / ticket message
-              <textarea value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} rows="5" required />
-            </label>
-            <button type="submit">Search Replies</button>
-          </form>
-        </article>
+      <nav className="iconnav" aria-label="Sections">
+        {navItems.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            className={`iconnav-tile${view === item.key ? ' is-active' : ''}`}
+            aria-current={view === item.key ? 'page' : undefined}
+            onClick={() => setView(item.key)}
+            title={item.label}
+          >
+            <span className="iconnav-icon" aria-hidden="true">{item.icon}</span>
+            <span className="iconnav-label">{item.label}</span>
+          </button>
+        ))}
+      </nav>
 
-        {(canCreateReply || editingId) && (
+      {message && <div className="alert">{message}</div>}
+
+      {view === 'search' && (
+        <section className="grid-two">
+          <article className="card">
+            <h2>Search by error text</h2>
+            <form onSubmit={handleSearch} className="form-grid">
+              <label>
+                Error / ticket message
+                <textarea value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} rows="5" required />
+              </label>
+              <button type="submit">Search Replies</button>
+            </form>
+          </article>
+
+          <article className="card">
+            <h2>Search results</h2>
+            {results.length === 0 ? <p>No search results yet.</p> : (
+              <div className="list">
+                {results.map((reply) => (
+                  <div key={reply._id} className="list-item">
+                    <h3>{reply.title}</h3>
+                    <p><strong>Error:</strong> {reply.errorPattern}</p>
+                    <pre>{reply.response}</pre>
+                    <small>{reply.category} · {reply.tags.join(', ')}</small>
+                    {replyActions(reply)}
+                  </div>
+                ))}
+              </div>
+            )}
+          </article>
+        </section>
+      )}
+
+      {view === 'new' && (
+        <section className="single-col">
           <article className="card">
             <h2>{editingId ? 'Edit reply' : 'Record a new reply'}</h2>
             <form onSubmit={handleSubmit} className="form-grid">
@@ -325,48 +376,31 @@ function App() {
               )}
             </form>
           </article>
-        )}
-      </section>
+        </section>
+      )}
 
-      {message && <div className="alert">{message}</div>}
+      {view === 'library' && (
+        <section className="single-col">
+          <article className="card">
+            <h2>Stored replies</h2>
+            {replies.length === 0 ? <p>No saved replies yet.</p> : (
+              <div className="list">
+                {replies.map((reply) => (
+                  <div key={reply._id} className="list-item">
+                    <h3>{reply.title}</h3>
+                    <p><strong>Error:</strong> {reply.errorPattern}</p>
+                    <small>{reply.category} · {reply.tags.join(', ')}</small>
+                    {replyActions(reply)}
+                  </div>
+                ))}
+              </div>
+            )}
+          </article>
+        </section>
+      )}
 
-      <section className="grid-two">
-        <article className="card">
-          <h2>Search results</h2>
-          {results.length === 0 ? <p>No search results yet.</p> : (
-            <div className="list">
-              {results.map((reply) => (
-                <div key={reply._id} className="list-item">
-                  <h3>{reply.title}</h3>
-                  <p><strong>Error:</strong> {reply.errorPattern}</p>
-                  <pre>{reply.response}</pre>
-                  <small>{reply.category} · {reply.tags.join(', ')}</small>
-                  {replyActions(reply)}
-                </div>
-              ))}
-            </div>
-          )}
-        </article>
-
-        <article className="card">
-          <h2>Recent stored replies</h2>
-          {replies.length === 0 ? <p>No saved replies yet.</p> : (
-            <div className="list">
-              {replies.map((reply) => (
-                <div key={reply._id} className="list-item">
-                  <h3>{reply.title}</h3>
-                  <p><strong>Error:</strong> {reply.errorPattern}</p>
-                  <small>{reply.category} · {reply.tags.join(', ')}</small>
-                  {replyActions(reply)}
-                </div>
-              ))}
-            </div>
-          )}
-        </article>
-      </section>
-
-      {canManageUsers && (
-        <section className="grid-two" style={{ marginTop: 'var(--space-5)' }}>
+      {view === 'users' && canManageUsers && (
+        <section className="grid-two">
           <article className="card">
             <h2>Add a user</h2>
             <form onSubmit={handleCreateUser} className="form-grid">
