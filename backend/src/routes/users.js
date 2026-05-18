@@ -43,6 +43,9 @@ router.post('/', async (req, res) => {
   if (!name || !email || !password) {
     return res.status(400).json({ message: 'Name, email and password are required.' });
   }
+  if (String(password).length < 6) {
+    return res.status(400).json({ message: 'Password must be at least 6 characters.' });
+  }
   if (role && !ROLES.includes(role)) {
     return res.status(400).json({ message: `Role must be one of: ${ROLES.join(', ')}.` });
   }
@@ -85,6 +88,10 @@ router.put('/:id', async (req, res) => {
   if (changingRoleOrActive &&
       (await wouldStrandAdmins(target, { newRole: role, newActive: active }))) {
     return res.status(400).json({ message: 'Cannot remove the last active admin.' });
+  }
+
+  if (password !== undefined && String(password).length < 6) {
+    return res.status(400).json({ message: 'Password must be at least 6 characters.' });
   }
 
   if (name !== undefined) target.name = name.trim();

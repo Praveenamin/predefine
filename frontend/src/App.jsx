@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
-  login, fetchReplies, searchReplies, createReply, updateReply, deleteReply,
+  login, changePassword, fetchReplies, searchReplies, createReply, updateReply, deleteReply,
   listUsers, createUser, updateUser, deleteUser
 } from './api.js';
 import { can, PERMISSIONS as P } from './rbac.js';
 
 const defaultForm = { title: '', errorPattern: '', response: '', category: '', tags: '' };
 const defaultNewUser = { name: '', email: '', password: '', role: 'tech' };
+const defaultPwForm = { currentPassword: '', newPassword: '', confirm: '' };
 
 function App() {
   const [user, setUser] = useState(() => {
@@ -21,6 +22,7 @@ function App() {
   const [editingId, setEditingId] = useState(null);
   const [users, setUsers] = useState([]);
   const [newUser, setNewUser] = useState(defaultNewUser);
+  const [pwForm, setPwForm] = useState(defaultPwForm);
   const [message, setMessage] = useState('');
   const [view, setView] = useState('search');
   const [theme, setTheme] = useState(() => localStorage.getItem('predefine_theme') || 'dark');
@@ -59,6 +61,7 @@ function App() {
     setReplies([]);
     setResults([]);
     setUsers([]);
+    setPwForm(defaultPwForm);
     setView('search');
     setMessage('Signed out successfully.');
   };
@@ -217,6 +220,43 @@ function App() {
     }
   };
 
+  const handleChangePassword = async (event) => {
+    event.preventDefault();
+    if (pwForm.newPassword.length < 6) {
+      setMessage('New password must be at least 6 characters.');
+      return;
+    }
+    if (pwForm.newPassword !== pwForm.confirm) {
+      setMessage('New password and confirmation do not match.');
+      return;
+    }
+    try {
+      await changePassword({
+        currentPassword: pwForm.currentPassword,
+        newPassword: pwForm.newPassword
+      });
+      setPwForm(defaultPwForm);
+      setMessage('Password updated successfully.');
+    } catch (error) {
+      setMessage(error.response?.data?.message || 'Failed to change password.');
+    }
+  };
+
+  const handleResetUserPassword = async (target) => {
+    const next = window.prompt(`Set a new password for ${target.email} (min 6 characters):`);
+    if (next === null) return;
+    if (next.length < 6) {
+      setMessage('Password must be at least 6 characters.');
+      return;
+    }
+    try {
+      await updateUser(target.id, { password: next });
+      setMessage(`Password reset for ${target.email}.`);
+    } catch (error) {
+      setMessage(error.response?.data?.message || 'Failed to reset password.');
+    }
+  };
+
   const themeToggle = (
     <button
       type="button"
@@ -275,6 +315,7 @@ function App() {
     { key: 'search', icon: '🔍', label: 'Search', show: true },
     { key: 'new', icon: '＋', label: editingId ? 'Edit' : 'New', show: canCreateReply || !!editingId },
     { key: 'library', icon: '▤', label: 'Library', show: true },
+    { key: 'account', icon: '⚙', label: 'Account', show: true },
     { key: 'users', icon: '☷', label: 'Users', show: canManageUsers }
   ].filter((i) => i.show);
 
@@ -399,6 +440,50 @@ function App() {
         </section>
       )}
 
+      {view === 'account' && (
+        <section className="single-col">
+          <article className="card">
+            <h2>Change your password</h2>
+            <p className="note" style={{ marginTop: 0 }}>
+              Signed in as <strong>{user.email}</strong>
+            </p>
+            <form onSubmit={handleChangePassword} className="form-grid">
+              <label>
+                Current password
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={pwForm.currentPassword}
+                  onChange={(e) => setPwForm((p) => ({ ...p, currentPassword: e.target.value }))}
+                  required
+                />
+              </label>
+              <label>
+                New password
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={pwForm.newPassword}
+                  onChange={(e) => setPwForm((p) => ({ ...p, newPassword: e.target.value }))}
+                  required
+                />
+              </label>
+              <label>
+                Confirm new password
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={pwForm.confirm}
+                  onChange={(e) => setPwForm((p) => ({ ...p, confirm: e.target.value }))}
+                  required
+                />
+              </label>
+              <button type="submit">Update Password</button>
+            </form>
+          </article>
+        </section>
+      )}
+
       {view === 'users' && canManageUsers && (
         <section className="grid-two">
           <article className="card">
@@ -450,6 +535,14 @@ function App() {
                           <option value="tech">tech</option>
                           <option value="admin">admin</option>
                         </select>
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => handleResetUserPassword(u)}
+                          title="Set a new password for this user"
+                        >
+                          Reset password
+                        </button>
                         <button
                           type="button"
                           className="secondary"

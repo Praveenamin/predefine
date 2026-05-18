@@ -49,6 +49,29 @@ router.post('/register', authMiddleware, requirePermission(PERMISSIONS.USER_MANA
   res.status(201).json({ message: 'User created.' });
 });
 
+// Self-service password change. Any authenticated user; must prove they
+// know the current password before setting a new one.
+router.post('/change-password', authMiddleware, async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({ message: 'Current and new password are required.' });
+  }
+  if (String(newPassword).length < 6) {
+    return res.status(400).json({ message: 'New password must be at least 6 characters.' });
+  }
+  const user = await User.findById(req.user.id);
+  if (!user) {
+    return res.status(404).json({ message: 'User not found.' });
+  }
+  const match = await bcrypt.compare(currentPassword, user.passwordHash);
+  if (!match) {
+    return res.status(400).json({ message: 'Current password is incorrect.' });
+  }
+  user.passwordHash = await bcrypt.hash(newPassword, 10);
+  await user.save();
+  res.json({ message: 'Password updated successfully.' });
+});
+
 router.get('/me', async (req, res) => {
   const authHeader = req.headers.authorization?.split(' ')[1];
   if (!authHeader) return res.status(401).json({ message: 'Unauthorized.' });

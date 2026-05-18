@@ -19,6 +19,7 @@ apiClient.interceptors.request.use((config) => {
 });
 
 export const login = (credentials) => apiClient.post('/auth/login', credentials);
+export const changePassword = (payload) => apiClient.post('/auth/change-password', payload);
 export const fetchReplies = (params) => apiClient.get('/replies', { params });
 export const searchReplies = (query) => apiClient.post('/replies/search', { query });
 export const createReply = (payload) => apiClient.post('/replies', payload);
