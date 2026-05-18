@@ -38,8 +38,12 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.nginx
+    restart: unless-stopped
     ports:
-      - '8000:8080'
+      - '8000:8080'   # HTTP fallback
+      - '9000:8443'    # HTTPS (wildcard *.assistanz.com)
+    volumes:
+      - ./certs:/etc/nginx/certs:ro
     depends_on:
       - frontend
       - backend

@@ -1,9 +1,9 @@
 import axios from 'axios';
 
-// Dynamically construct API base URL based on current hostname
-const host = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
-const port = 5000;
-const baseURL = `http://${host}:${port}/api`;
+// Same-origin: the SPA and API are served by the same nginx (which proxies
+// /api -> backend). This keeps everything on one scheme/host/port so HTTPS
+// works with no mixed-content, regardless of which port nginx is on.
+const baseURL = '/api';
 
 const apiClient = axios.create({
   baseURL,
