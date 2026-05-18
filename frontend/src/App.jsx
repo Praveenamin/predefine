@@ -19,6 +19,7 @@ function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFilters, setSearchFilters] = useState({ category: '', tag: '' });
   const [results, setResults] = useState([]);
+  const [quickReplies, setQuickReplies] = useState([]);
   const [form, setForm] = useState(defaultForm);
   const [editingId, setEditingId] = useState(null);
   const [users, setUsers] = useState([]);
@@ -45,9 +46,15 @@ function App() {
   useEffect(() => {
     if (user) {
       loadReplies();
+      loadQuickReplies();
       if (canManageUsers) loadUsers();
     }
   }, [user]);
+
+  // Keep the quick list fresh when returning to the Search view.
+  useEffect(() => {
+    if (user && view === 'search') loadQuickReplies();
+  }, [view]);
 
   const saveUser = (userData, token) => {
     setUser(userData);
@@ -123,19 +130,13 @@ function App() {
     }
   };
 
-  // One-click: show every reply tagged "quick" (no search text needed).
-  const showQuickReplies = async () => {
+  // All replies tagged "quick", shown automatically atop the Search view.
+  const loadQuickReplies = async () => {
     try {
       const { data } = await fetchReplies({ tag: 'quick', limit: 100 });
-      const list = data.replies || [];
-      setResults(list);
-      setMessage(
-        list.length
-          ? `Showing ${list.length} quick repl${list.length === 1 ? 'y' : 'ies'}.`
-          : 'No replies tagged "quick" yet. Add the tag "quick" to a reply.'
-      );
+      setQuickReplies(data.replies || []);
     } catch (error) {
-      setMessage(error.response?.data?.message || 'Could not load quick replies.');
+      console.error(error);
     }
   };
 
@@ -382,7 +383,28 @@ function App() {
       {message && <div className="alert">{message}</div>}
 
       {view === 'search' && (
-        <section className="grid-two">
+        <>
+          <article className="card quick-panel">
+            <h2>⚡ Quick replies</h2>
+            {quickReplies.length === 0 ? (
+              <p className="note" style={{ marginTop: 0 }}>
+                No replies tagged “quick” yet. Add the tag <strong>quick</strong> to a reply to pin it here.
+              </p>
+            ) : (
+              <div className="list">
+                {quickReplies.map((reply) => (
+                  <div key={reply._id} className="list-item">
+                    <h3>{reply.title}</h3>
+                    <pre>{reply.response}</pre>
+                    <small>{reply.category} · {reply.tags.join(', ')}</small>
+                    {replyActions(reply)}
+                  </div>
+                ))}
+              </div>
+            )}
+          </article>
+
+          <section className="grid-two">
           <article className="card">
             <h2>Search by error text</h2>
             <form onSubmit={handleSearch} className="form-grid">
@@ -410,12 +432,6 @@ function App() {
               </div>
               <button type="submit">Search Replies</button>
             </form>
-            <div className="quick-bar">
-              <button type="button" className="quick-btn" onClick={showQuickReplies}>
-                ⚡ Quick replies
-              </button>
-              <span className="hint">Show all replies tagged “quick”</span>
-            </div>
           </article>
 
           <article className="card">
@@ -447,7 +463,8 @@ function App() {
               </div>
             )}
           </article>
-        </section>
+          </section>
+        </>
       )}
 
       {view === 'new' && (
