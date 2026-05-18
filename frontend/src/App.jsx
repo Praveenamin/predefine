@@ -20,6 +20,7 @@ function App() {
   const [searchFilters, setSearchFilters] = useState({ category: '', tag: '' });
   const [results, setResults] = useState([]);
   const [quickReplies, setQuickReplies] = useState([]);
+  const [quickOpenId, setQuickOpenId] = useState(null);
   const [form, setForm] = useState(defaultForm);
   const [editingId, setEditingId] = useState(null);
   const [users, setUsers] = useState([]);
@@ -391,16 +392,31 @@ function App() {
                 No replies tagged “quick” yet. Add the tag <strong>quick</strong> to a reply to pin it here.
               </p>
             ) : (
-              <div className="list">
-                {quickReplies.map((reply) => (
-                  <div key={reply._id} className="list-item">
-                    <h3>{reply.title}</h3>
-                    <pre>{reply.response}</pre>
-                    <small>{reply.category} · {reply.tags.join(', ')}</small>
-                    {replyActions(reply)}
-                  </div>
-                ))}
-              </div>
+              <>
+                <div className="quick-chips">
+                  {quickReplies.map((reply) => (
+                    <button
+                      key={reply._id}
+                      type="button"
+                      className={`quick-chip${quickOpenId === reply._id ? ' is-open' : ''}`}
+                      onClick={() =>
+                        setQuickOpenId((id) => (id === reply._id ? null : reply._id))
+                      }
+                    >
+                      {reply.title}
+                    </button>
+                  ))}
+                </div>
+                {quickReplies
+                  .filter((r) => r._id === quickOpenId)
+                  .map((reply) => (
+                    <div key={reply._id} className="list-item quick-open">
+                      <pre>{reply.response}</pre>
+                      <small>{reply.category} · {reply.tags.join(', ')}</small>
+                      {replyActions(reply)}
+                    </div>
+                  ))}
+              </>
             )}
           </article>
 
