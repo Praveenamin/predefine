@@ -123,6 +123,22 @@ function App() {
     }
   };
 
+  // One-click: show every reply tagged "quick" (no search text needed).
+  const showQuickReplies = async () => {
+    try {
+      const { data } = await fetchReplies({ tag: 'quick', limit: 100 });
+      const list = data.replies || [];
+      setResults(list);
+      setMessage(
+        list.length
+          ? `Showing ${list.length} quick repl${list.length === 1 ? 'y' : 'ies'}.`
+          : 'No replies tagged "quick" yet. Add the tag "quick" to a reply.'
+      );
+    } catch (error) {
+      setMessage(error.response?.data?.message || 'Could not load quick replies.');
+    }
+  };
+
   const startEdit = (reply) => {
     setEditingId(reply._id);
     setForm({
@@ -394,6 +410,12 @@ function App() {
               </div>
               <button type="submit">Search Replies</button>
             </form>
+            <div className="quick-bar">
+              <button type="button" className="quick-btn" onClick={showQuickReplies}>
+                ⚡ Quick replies
+              </button>
+              <span className="hint">Show all replies tagged “quick”</span>
+            </div>
           </article>
 
           <article className="card">
