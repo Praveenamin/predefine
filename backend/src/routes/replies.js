@@ -62,6 +62,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
   res.json(reply);
 });
 
+// Update: only the reply's creator or an admin may edit it.
 router.put('/:id', authMiddleware, async (req, res) => {
   const { title, errorPattern, response, category, tags } = req.body;
   const reply = await Reply.findById(req.params.id);
@@ -71,25 +72,25 @@ router.put('/:id', authMiddleware, async (req, res) => {
   if (req.user.role !== 'admin' && String(reply.createdBy) !== String(req.user.id)) {
     return res.status(403).json({ message: 'Forbidden.' });
   }
-  reply.title = title?.trim() || reply.title;
-  reply.errorPattern = errorPattern?.trim() || reply.errorPattern;
-  reply.response = response?.trim() || reply.response;
-  reply.category = category?.trim() || reply.category;
-  reply.tags = Array.isArray(tags) ? tags.map((tag) => tag.trim()) : reply.tags;
+  if (title !== undefined) reply.title = title.trim();
+  if (errorPattern !== undefined) reply.errorPattern = errorPattern.trim();
+  if (response !== undefined) reply.response = response.trim();
+  if (category !== undefined) reply.category = category.trim() || 'General';
+  if (Array.isArray(tags)) reply.tags = tags.map((tag) => tag.trim()).filter(Boolean);
   await reply.save();
   res.json(reply);
 });
 
+// Delete: admin only.
 router.delete('/:id', authMiddleware, async (req, res) => {
   if (req.user.role !== 'admin') {
     return res.status(403).json({ message: 'Only admins can delete replies.' });
   }
-  const reply = await Reply.findById(req.params.id);
+  const reply = await Reply.findByIdAndDelete(req.params.id);
   if (!reply) {
     return res.status(404).json({ message: 'Reply not found.' });
   }
-  await reply.remove();
-  res.status(204).end();
+  res.json({ message: 'Reply deleted successfully.' });
 });
 
 export default router;

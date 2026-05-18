@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { login, fetchReplies, searchReplies, createReply } from './api.js';
+import { login, fetchReplies, searchReplies, createReply, updateReply, deleteReply } from './api.js';
 
 const defaultForm = { title: '', errorPattern: '', response: '', category: '', tags: '' };
 
@@ -13,6 +13,7 @@ function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [results, setResults] = useState([]);
   const [form, setForm] = useState(defaultForm);
+  const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -73,22 +74,63 @@ function App() {
     }
   };
 
-  const handleCreate = async (event) => {
+  const startEdit = (reply) => {
+    setEditingId(reply._id);
+    setForm({
+      title: reply.title || '',
+      errorPattern: reply.errorPattern || '',
+      response: reply.response || '',
+      category: reply.category || '',
+      tags: (reply.tags || []).join(', ')
+    });
+    setMessage(`Editing "${reply.title}". Update the form and save.`);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setForm(defaultForm);
+    setMessage('Edit cancelled.');
+  };
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    const payload = {
+      title: form.title,
+      errorPattern: form.errorPattern,
+      response: form.response,
+      category: form.category || 'General',
+      tags: form.tags.split(',').map((tag) => tag.trim()).filter(Boolean)
+    };
     try {
-      const payload = {
-        title: form.title,
-        errorPattern: form.errorPattern,
-        response: form.response,
-        category: form.category || 'General',
-        tags: form.tags.split(',').map((tag) => tag.trim()).filter(Boolean)
-      };
-      await createReply(payload);
+      if (editingId) {
+        await updateReply(editingId, payload);
+        setMessage('Reply updated successfully.');
+      } else {
+        await createReply(payload);
+        setMessage('Reply saved successfully.');
+      }
       setForm(defaultForm);
-      setMessage('Reply saved successfully.');
+      setEditingId(null);
       await loadReplies();
     } catch (error) {
       setMessage(error.response?.data?.message || 'Failed to save reply.');
+    }
+  };
+
+  const handleDelete = async (reply) => {
+    if (!window.confirm(`Delete reply "${reply.title}"? This cannot be undone.`)) {
+      return;
+    }
+    try {
+      await deleteReply(reply._id);
+      setMessage('Reply deleted successfully.');
+      if (editingId === reply._id) {
+        setEditingId(null);
+        setForm(defaultForm);
+      }
+      await loadReplies();
+    } catch (error) {
+      setMessage(error.response?.data?.message || 'Failed to delete reply.');
     }
   };
 
@@ -141,8 +183,8 @@ function App() {
         </article>
 
         <article className="card">
-          <h2>Record a new reply</h2>
-          <form onSubmit={handleCreate} className="form-grid">
+          <h2>{editingId ? 'Edit reply' : 'Record a new reply'}</h2>
+          <form onSubmit={handleSubmit} className="form-grid">
             <label>
               Title
               <input value={form.title} onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))} required />
@@ -163,7 +205,10 @@ function App() {
               Tags (comma-separated)
               <input value={form.tags} onChange={(e) => setForm((prev) => ({ ...prev, tags: e.target.value }))} />
             </label>
-            <button type="submit">Save Reply</button>
+            <button type="submit">{editingId ? 'Update Reply' : 'Save Reply'}</button>
+            {editingId && (
+              <button type="button" className="secondary" onClick={cancelEdit}>Cancel edit</button>
+            )}
           </form>
         </article>
       </section>
@@ -181,6 +226,12 @@ function App() {
                   <p><strong>Error:</strong> {reply.errorPattern}</p>
                   <pre>{reply.response}</pre>
                   <small>{reply.category} · {reply.tags.join(', ')}</small>
+                  <div className="actions">
+                    <button type="button" className="secondary" onClick={() => startEdit(reply)}>Edit</button>
+                    {user.role === 'admin' && (
+                      <button type="button" className="secondary" onClick={() => handleDelete(reply)}>Delete</button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -196,6 +247,12 @@ function App() {
                   <h3>{reply.title}</h3>
                   <p><strong>Error:</strong> {reply.errorPattern}</p>
                   <small>{reply.category} · {reply.tags.join(', ')}</small>
+                  <div className="actions">
+                    <button type="button" className="secondary" onClick={() => startEdit(reply)}>Edit</button>
+                    {user.role === 'admin' && (
+                      <button type="button" className="secondary" onClick={() => handleDelete(reply)}>Delete</button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

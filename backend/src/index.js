@@ -4,7 +4,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import 'express-async-errors';
-import { PORT, MONGO_URI, ORIGIN, LOG_LEVEL, NODE_ENV } from './config.js';
+import { PORT, MONGO_URI, NODE_ENV, LOG_LEVEL, CORS_ORIGINS } from './config.js';
 import authRouter from './routes/auth.js';
 import repliesRouter from './routes/replies.js';
 import errorHandler from './middleware/errorHandler.js';
@@ -12,7 +12,21 @@ import errorHandler from './middleware/errorHandler.js';
 const app = express();
 
 app.use(helmet());
-app.use(cors({ origin: ORIGIN }));
+
+// CORS: only browser origins on the CORS_ORIGINS allowlist are reflected.
+// Requests with no Origin header (curl, health checks, server-to-server)
+// are allowed since they are not subject to the browser same-origin policy.
+const corsOptions = {
+  origin: function (origin, callback) {
+    if (!origin) return callback(null, true);
+    if (CORS_ORIGINS.includes(origin)) return callback(null, true);
+    return callback(new Error(`Origin ${origin} not allowed by CORS`));
+  },
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+};
+
+app.use(cors(corsOptions));
 app.use(express.json({ limit: '10kb' }));
 app.use(morgan(LOG_LEVEL));
 

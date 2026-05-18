@@ -2,7 +2,8 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
-import { JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD } from '../config.js';
+import authMiddleware from '../middleware/auth.js';
+import { JWT_SECRET } from '../config.js';
 
 const router = express.Router();
 
@@ -27,7 +28,12 @@ router.post('/login', async (req, res) => {
   res.json({ token, user: { id: user._id, email: user.email, name: user.name, role: user.role } });
 });
 
-router.post('/register', async (req, res) => {
+// Only an authenticated admin may create accounts. The role is taken from
+// the request body but cannot be set by anyone who is not already an admin.
+router.post('/register', authMiddleware, async (req, res) => {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ message: 'Only admins can create users.' });
+  }
   const { name, email, password, role } = req.body;
   if (!name || !email || !password) {
     return res.status(400).json({ message: 'Name, email and password are required.' });

@@ -122,3 +122,14 @@ pre {
   margin-top: 1rem;
   color: #4b5563;
 }
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.actions button {
+  width: auto;
+  padding: 0.35rem 0.9rem;
+}

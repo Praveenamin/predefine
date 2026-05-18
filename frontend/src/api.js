@@ -1,6 +1,10 @@
 import axios from 'axios';
 
-const baseURL = import.meta.env.VITE_API_BASE_URL || '/api';
+// Dynamically construct API base URL based on current hostname
+const host = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+const port = 5000;
+const baseURL = `http://${host}:${port}/api`;
+
 const apiClient = axios.create({
   baseURL,
   headers: { 'Content-Type': 'application/json' }
