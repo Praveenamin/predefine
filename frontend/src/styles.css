@@ -573,7 +573,61 @@ button:disabled {
   font-size: var(--fs-sm);
 }
 
+/* ---- Modal / confirm dialog ------------------------------------------- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: var(--space-5);
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: overlay-in var(--dur) var(--ease);
+}
+
+.modal-card {
+  width: min(420px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-6);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  animation: modal-in var(--dur) var(--ease);
+}
+.modal-card h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-lg);
+}
+.modal-card .subnote { margin: 0 0 var(--space-6); }
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+button.danger {
+  background: linear-gradient(145deg, var(--danger), #d83d4c);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 8px 24px rgba(255, 93, 108, 0.32);
+}
+button.danger:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 30px rgba(255, 93, 108, 0.5);
+}
+
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 /* ---- Motion preferences ----------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; }
+  * { transition: none !important; animation: none !important; }
 }

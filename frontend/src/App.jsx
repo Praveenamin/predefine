@@ -21,6 +21,7 @@ function App() {
   const [results, setResults] = useState([]);
   const [quickReplies, setQuickReplies] = useState([]);
   const [quickOpenId, setQuickOpenId] = useState(null);
+  const [confirmDialog, setConfirmDialog] = useState(null);
   const [form, setForm] = useState(defaultForm);
   const [editingId, setEditingId] = useState(null);
   const [users, setUsers] = useState([]);
@@ -43,6 +44,14 @@ function App() {
   }, [theme]);
 
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
+
+  // Esc closes the confirm dialog.
+  useEffect(() => {
+    if (!confirmDialog) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setConfirmDialog(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [confirmDialog]);
 
   useEffect(() => {
     if (user) {
@@ -187,21 +196,26 @@ function App() {
     }
   };
 
-  const handleDelete = async (reply) => {
-    if (!window.confirm(`Delete reply "${reply.title}"? This cannot be undone.`)) {
-      return;
-    }
-    try {
-      await deleteReply(reply._id);
-      setMessage('Reply deleted successfully.');
-      if (editingId === reply._id) {
-        setEditingId(null);
-        setForm(defaultForm);
+  const handleDelete = (reply) => {
+    setConfirmDialog({
+      title: 'Delete reply',
+      message: `“${reply.title}” will be permanently deleted. This can’t be undone.`,
+      confirmLabel: 'Delete reply',
+      onConfirm: async () => {
+        try {
+          await deleteReply(reply._id);
+          setMessage('Reply deleted successfully.');
+          if (editingId === reply._id) {
+            setEditingId(null);
+            setForm(defaultForm);
+          }
+          await loadReplies();
+          await loadQuickReplies();
+        } catch (error) {
+          setMessage(error.response?.data?.message || 'Failed to delete reply.');
+        }
       }
-      await loadReplies();
-    } catch (error) {
-      setMessage(error.response?.data?.message || 'Failed to delete reply.');
-    }
+    });
   };
 
   const handleCreateUser = async (event) => {
@@ -236,17 +250,21 @@ function App() {
     }
   };
 
-  const handleDeleteUser = async (target) => {
-    if (!window.confirm(`Delete user ${target.email}? This cannot be undone.`)) {
-      return;
-    }
-    try {
-      await deleteUser(target.id);
-      setMessage(`User ${target.email} deleted.`);
-      await loadUsers();
-    } catch (error) {
-      setMessage(error.response?.data?.message || 'Failed to delete user.');
-    }
+  const handleDeleteUser = (target) => {
+    setConfirmDialog({
+      title: 'Delete user',
+      message: `${target.email} will be permanently removed and lose all access. This can’t be undone.`,
+      confirmLabel: 'Delete user',
+      onConfirm: async () => {
+        try {
+          await deleteUser(target.id);
+          setMessage(`User ${target.email} deleted.`);
+          await loadUsers();
+        } catch (error) {
+          setMessage(error.response?.data?.message || 'Failed to delete user.');
+        }
+      }
+    });
   };
 
   const handleChangePassword = async (event) => {
@@ -664,6 +682,41 @@ function App() {
             )}
           </article>
         </section>
+      )}
+
+      {confirmDialog && (
+        <div
+          className="modal-overlay"
+          role="presentation"
+          onClick={() => setConfirmDialog(null)}
+        >
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="confirm-title">{confirmDialog.title}</h2>
+            <p className="subnote">{confirmDialog.message}</p>
+            <div className="modal-actions">
+              <button type="button" className="secondary" onClick={() => setConfirmDialog(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="danger"
+                onClick={async () => {
+                  const d = confirmDialog;
+                  setConfirmDialog(null);
+                  await d.onConfirm();
+                }}
+              >
+                {confirmDialog.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </main>
   );
