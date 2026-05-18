@@ -2,6 +2,7 @@ import express from 'express';
 import Reply from '../models/Reply.js';
 import authMiddleware from '../middleware/auth.js';
 import { requirePermission, can, PERMISSIONS as P } from '../rbac.js';
+import { fuzzyScore } from '../search.js';
 
 const router = express.Router();
 
@@ -26,19 +27,58 @@ router.get('/', requirePermission(P.REPLY_READ), async (req, res) => {
   res.json({ total, page: Number(page), limit: Number(limit), replies });
 });
 
+// Search strategy:
+//  1. Weighted MongoDB $text (precise, stemmed) within optional
+//     category/tag filters — these are the strong matches.
+//  2. If that yields few hits, add a trigram fuzzy pass so typos /
+//     partial words / paraphrases still surface something instead of
+//     the previous "zero results" dead end.
+// Results are tagged with `matchType` ('exact' | 'fuzzy') and a
+// 0..1 `relevance` so the UI can show confidence.
+const MIN_STRONG_RESULTS = 5;
+const FUZZY_THRESHOLD = 0.22;
+
 router.post('/search', requirePermission(P.REPLY_READ), async (req, res) => {
-  const { query } = req.body;
+  const { query, category, tag } = req.body;
   if (!query || !query.trim()) {
     return res.status(400).json({ message: 'Search query is required.' });
   }
-  const results = await Reply.find(
-    { $text: { $search: query } },
+  const q = query.trim();
+  const baseFilter = {};
+  if (category) baseFilter.category = category;
+  if (tag) baseFilter.tags = tag;
+
+  // 1. Weighted full-text search.
+  const textDocs = await Reply.find(
+    { $text: { $search: q }, ...baseFilter },
     { score: { $meta: 'textScore' } }
   )
     .sort({ score: { $meta: 'textScore' }, updatedAt: -1 })
-    .limit(10);
+    .limit(10)
+    .lean();
 
-  res.json({ query, results });
+  const seen = new Set(textDocs.map((d) => String(d._id)));
+  const maxText = textDocs.length ? textDocs[0].score : 0;
+  const results = textDocs.map((d) => ({
+    ...d,
+    matchType: 'exact',
+    relevance: maxText ? Math.min(1, d.score / maxText) : 1
+  }));
+
+  // 2. Fuzzy fallback when the precise search was thin.
+  if (results.length < MIN_STRONG_RESULTS) {
+    const candidates = await Reply.find(baseFilter).limit(500).lean();
+    const fuzzy = candidates
+      .filter((d) => !seen.has(String(d._id)))
+      .map((d) => ({ d, s: fuzzyScore(q, d) }))
+      .filter((x) => x.s >= FUZZY_THRESHOLD)
+      .sort((a, b) => b.s - a.s)
+      .slice(0, 10 - results.length)
+      .map((x) => ({ ...x.d, matchType: 'fuzzy', relevance: Math.min(1, x.s) }));
+    results.push(...fuzzy);
+  }
+
+  res.json({ query: q, results });
 });
 
 router.post('/', requirePermission(P.REPLY_CREATE), async (req, res) => {

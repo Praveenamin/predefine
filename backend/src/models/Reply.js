@@ -11,7 +11,16 @@ const ReplySchema = new mongoose.Schema({
   updatedAt: { type: Date, default: Date.now }
 });
 
-ReplySchema.index({ errorPattern: 'text', response: 'text', title: 'text', category: 'text', tags: 'text' });
+// Weighted full-text index: the error signature dominates ranking, then the
+// title, then tags/category; the canned response contributes least so a
+// stray word in long response text can't outrank a real errorPattern match.
+ReplySchema.index(
+  { errorPattern: 'text', title: 'text', tags: 'text', category: 'text', response: 'text' },
+  {
+    name: 'reply_text_weighted',
+    weights: { errorPattern: 10, title: 6, tags: 4, category: 2, response: 1 }
+  }
+);
 
 ReplySchema.pre('save', function (next) {
   this.updatedAt = Date.now();

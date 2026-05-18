@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import 'express-async-errors';
 import { PORT, MONGO_URI, NODE_ENV, LOG_LEVEL, CORS_ORIGINS } from './config.js';
+import Reply from './models/Reply.js';
 import authRouter from './routes/auth.js';
 import repliesRouter from './routes/replies.js';
 import usersRouter from './routes/users.js';
@@ -42,6 +43,14 @@ const start = async () => {
   try {
     await mongoose.connect(MONGO_URI, { useNewUrlParser: true, useUnifiedTopology: true });
     console.log('Connected to MongoDB');
+    // Reconcile indexes with the schema: drops the old unweighted text
+    // index and builds the new weighted one (one text index per collection).
+    try {
+      await Reply.syncIndexes();
+      console.log('Reply indexes synced');
+    } catch (e) {
+      console.error('Index sync failed (continuing):', e.message);
+    }
     app.listen(PORT, () => {
       console.log(`Backend listening on port ${PORT}`);
     });

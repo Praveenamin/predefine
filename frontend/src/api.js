@@ -21,7 +21,8 @@ apiClient.interceptors.request.use((config) => {
 export const login = (credentials) => apiClient.post('/auth/login', credentials);
 export const changePassword = (payload) => apiClient.post('/auth/change-password', payload);
 export const fetchReplies = (params) => apiClient.get('/replies', { params });
-export const searchReplies = (query) => apiClient.post('/replies/search', { query });
+export const searchReplies = (query, filters = {}) =>
+  apiClient.post('/replies/search', { query, ...filters });
 export const createReply = (payload) => apiClient.post('/replies', payload);
 export const updateReply = (id, payload) => apiClient.put(`/replies/${id}`, payload);
 export const deleteReply = (id) => apiClient.delete(`/replies/${id}`);

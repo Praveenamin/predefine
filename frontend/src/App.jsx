@@ -17,6 +17,7 @@ function App() {
   const [auth, setAuth] = useState({ email: '', password: '' });
   const [replies, setReplies] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFilters, setSearchFilters] = useState({ category: '', tag: '' });
   const [results, setResults] = useState([]);
   const [form, setForm] = useState(defaultForm);
   const [editingId, setEditingId] = useState(null);
@@ -104,9 +105,17 @@ function App() {
       return;
     }
     try {
-      const { data } = await searchReplies(searchQuery);
-      setResults(data.results || []);
-      setMessage(`Found ${data.results.length} match(es).`);
+      const filters = {};
+      if (searchFilters.category.trim()) filters.category = searchFilters.category.trim();
+      if (searchFilters.tag.trim()) filters.tag = searchFilters.tag.trim();
+      const { data } = await searchReplies(searchQuery, filters);
+      const list = data.results || [];
+      setResults(list);
+      const fuzzy = list.filter((r) => r.matchType === 'fuzzy').length;
+      setMessage(
+        `Found ${list.length} match(es)` +
+          (fuzzy ? ` (${fuzzy} approximate)` : '') + '.'
+      );
     } catch (error) {
       setMessage(error.response?.data?.message || 'Search failed.');
     }
@@ -363,6 +372,24 @@ function App() {
                 Error / ticket message
                 <textarea value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} rows="5" required />
               </label>
+              <div className="filter-row">
+                <label>
+                  Category <span className="hint">(optional)</span>
+                  <input
+                    value={searchFilters.category}
+                    onChange={(e) => setSearchFilters((f) => ({ ...f, category: e.target.value }))}
+                    placeholder="e.g. Mail"
+                  />
+                </label>
+                <label>
+                  Tag <span className="hint">(optional)</span>
+                  <input
+                    value={searchFilters.tag}
+                    onChange={(e) => setSearchFilters((f) => ({ ...f, tag: e.target.value }))}
+                    placeholder="e.g. smtp"
+                  />
+                </label>
+              </div>
               <button type="submit">Search Replies</button>
             </form>
           </article>
@@ -373,7 +400,14 @@ function App() {
               <div className="list">
                 {results.map((reply) => (
                   <div key={reply._id} className="list-item">
-                    <h3>{reply.title}</h3>
+                    <div className="result-head">
+                      <h3>{reply.title}</h3>
+                      {typeof reply.relevance === 'number' && (
+                        <span className={`relevance ${reply.matchType === 'fuzzy' ? 'is-fuzzy' : 'is-exact'}`}>
+                          {reply.matchType === 'fuzzy' ? '≈ ' : ''}{Math.round(reply.relevance * 100)}%
+                        </span>
+                      )}
+                    </div>
                     <p><strong>Error:</strong> {reply.errorPattern}</p>
                     <pre>{reply.response}</pre>
                     <small>{reply.category} · {reply.tags.join(', ')}</small>
