@@ -316,21 +316,49 @@ function App() {
     </button>
   );
 
-  const replyActions = (reply) => {
-    const showEdit = canEditReply(reply);
-    const showDelete = canDeleteReply;
-    if (!showEdit && !showDelete) return null;
-    return (
-      <div className="actions">
-        {showEdit && (
-          <button type="button" className="secondary" onClick={() => startEdit(reply)}>Edit</button>
-        )}
-        {showDelete && (
-          <button type="button" className="secondary" onClick={() => handleDelete(reply)}>Delete</button>
-        )}
-      </div>
+  const copyToClipboard = async (text) => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        // Fallback for non-secure contexts (e.g. plain http on :8000)
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleCopy = async (reply) => {
+    const ok = await copyToClipboard(reply.response || '');
+    setMessage(
+      ok ? 'Reply copied to clipboard.' : 'Could not copy — select the text manually.'
     );
   };
+
+  // Copy is always available; Edit/Delete remain permission-gated.
+  const replyActions = (reply) => (
+    <div className="actions">
+      <button type="button" className="secondary" onClick={() => handleCopy(reply)}>
+        Copy
+      </button>
+      {canEditReply(reply) && (
+        <button type="button" className="secondary" onClick={() => startEdit(reply)}>Edit</button>
+      )}
+      {canDeleteReply && (
+        <button type="button" className="secondary" onClick={() => handleDelete(reply)}>Delete</button>
+      )}
+    </div>
+  );
 
   if (!user) {
     return (
